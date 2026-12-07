@@ -1,0 +1,2009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>sosa-pod — Offline iPod & Y1 Library Studio</title>
+  <style>
+    :root {
+      --aero-bg: linear-gradient(135deg, #1b3b48 0%, #0f242e 45%, #163832 100%);
+      --glass: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.9);
+      --emerald: #059669;
+      --emerald-dark: #064e3b;
+      --text: #111827;
+      --muted: #4b5563;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--aero-bg);
+      color: var(--text);
+      padding: 18px;
+    }
+    .w7-window {
+      max-width: 1360px;
+      margin: 0 auto;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 #fff;
+      overflow: hidden;
+    }
+    .title-bar {
+      background: linear-gradient(180deg, #e3eef8 0%, #bad1e4 100%);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #8ea8be;
+    }
+    .title-bar h1 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--emerald-dark);
+      letter-spacing: 0.3px;
+    }
+    .toolbar {
+      padding: 12px 16px;
+      background: rgba(240, 247, 252, 0.85);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    select, input[type="text"], input[type="file"] {
+      padding: 6px 10px;
+      border-radius: 5px;
+      border: 1px solid #9ca3af;
+      background: rgba(255, 255, 255, 0.92);
+      font-size: 13px;
+    }
+    .aero-btn {
+      padding: 5px 11px;
+      border-radius: 16px;
+      border: 1px solid #6b7280;
+      background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%);
+      box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,0.12);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+    .aero-btn:hover {
+      border-color: var(--emerald);
+      background: linear-gradient(180deg, #ecfdf5 0%, #a7f3d0 100%);
+      color: var(--emerald-dark);
+    }
+    .aero-btn.primary {
+      border-color: var(--emerald-dark);
+      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+      color: #fff;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+    }
+    .aero-btn.primary:hover {
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+      color: #fff;
+    }
+    .aero-btn.danger:hover {
+      border-color: #991b1b;
+      background: linear-gradient(180deg, #fee2e2 0%, #fecaca 100%);
+      color: #991b1b;
+    }
+    .aero-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .aero-btn.mini {
+      padding: 3px 8px;
+      font-size: 11.5px;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1.15fr;
+      height: calc(100vh - 140px);
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid rgba(0,0,0,0.1);
+    }
+    .pane-header {
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.55);
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .scroll-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px;
+    }
+    .track-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(0,0,0,0.08);
+      border-radius: 6px;
+      margin-bottom: 6px;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+    .track-row.in-playlist {
+      background: rgba(236, 253, 245, 0.72);
+      border-color: rgba(5, 150, 105, 0.28);
+    }
+    .track-row.active-resolve {
+      outline: 2px solid var(--emerald);
+      background: rgba(236, 253, 245, 0.92) !important;
+      border-color: var(--emerald) !important;
+      opacity: 1 !important;
+    }
+    .track-row.draggable-row {
+      cursor: grab;
+    }
+    .track-row.dragging {
+      opacity: 0.42;
+      background: rgba(209, 250, 229, 0.85);
+      border-style: dashed;
+      border-color: var(--emerald);
+    }
+    .track-row.drag-over-top {
+      box-shadow: inset 0 3px 0 0 var(--emerald);
+      border-top-color: var(--emerald);
+    }
+    .track-row.drag-over-bottom {
+      box-shadow: inset 0 -3px 0 0 var(--emerald);
+      border-bottom-color: var(--emerald);
+    }
+    .drag-handle {
+      color: #9ca3af;
+      font-size: 14px;
+      line-height: 1;
+      user-select: none;
+      cursor: grab;
+      padding: 0 2px;
+      letter-spacing: -1px;
+    }
+    .track-row:hover .drag-handle {
+      color: var(--emerald-dark);
+    }
+    .track-row img {
+      width: 40px;
+      height: 40px;
+      border-radius: 0px;
+      object-fit: cover;
+      background: #d1d5db;
+      flex-shrink: 0;
+    }
+    .track-meta { flex: 1; min-width: 0; }
+    .track-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn.active { background: #064e3b; color: #fff; border-color: #064e3b; }
+    .badge-ok { background: #d1fae5; color: #065f46; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+    .badge-review { background: #fef3c7; color: #92400e; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+    .badge-miss { background: #fee2e2; color: #991b1b; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+    .badge-added {
+      background: rgba(209, 250, 229, 0.75);
+      color: #065f46;
+      border: 1px solid rgba(5, 150, 105, 0.35);
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .match-tag {
+      background: #e5e7eb;
+      color: #374151;
+      padding: 1px 6px;
+      border-radius: 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .match-tag.path { background: #d1fae5; color: #065f46; }
+    .match-tag.filename { background: #dbeafe; color: #1e40af; }
+    .match-tag.fuzzy { background: #fef3c7; color: #92400e; }
+    #scanStatus { font-size: 12px; font-weight: 600; color: var(--emerald-dark); }
+
+    /* Album Grouping in Left Library Pane */
+    .view-toggle {
+      display: inline-flex;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #6b7280;
+      background: rgba(255, 255, 255, 0.85);
+      flex-shrink: 0;
+    }
+    .view-toggle button {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #374151;
+      cursor: pointer;
+    }
+    .view-toggle button.active {
+      background: var(--emerald-dark);
+      color: #fff;
+    }
+    .album-group {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(0, 0, 0, 0.11);
+      border-radius: 7px;
+      margin-bottom: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .album-group.expanded {
+      border-color: rgba(5, 150, 105, 0.45);
+    }
+    .album-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      cursor: pointer;
+      user-select: none;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(236, 244, 250, 0.75) 100%);
+    }
+    .album-header:hover {
+      background: linear-gradient(180deg, rgba(236, 253, 245, 0.92) 0%, rgba(209, 250, 229, 0.65) 100%);
+    }
+    .album-chevron {
+      font-size: 11px;
+      color: var(--emerald-dark);
+      width: 14px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .album-header img {
+      width: 44px;
+      height: 44px;
+      border-radius: 0px;
+      object-fit: cover;
+      background: #d1d5db;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+    .album-tracks {
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.45);
+      padding: 6px 8px 4px 20px;
+    }
+    .album-track-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(0, 0, 0, 0.07);
+      border-radius: 5px;
+      margin-bottom: 4px;
+    }
+    .album-track-row.in-playlist {
+      background: rgba(236, 253, 245, 0.8);
+      border-color: rgba(5, 150, 105, 0.3);
+    }
+    .track-dur {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    /* Resolving Unmatched Warning Banner in Left Library Pane */
+    .resolve-banner {
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+      border-bottom: 1px solid #10b981;
+      color: #064e3b;
+      padding: 8px 14px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Builder Unmatched / Close-Match Warnings Panel */
+    .warnings-panel {
+      background: rgba(255, 251, 235, 0.9);
+      border: 1px solid #f59e0b;
+      border-radius: 7px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(146, 64, 14, 0.08);
+    }
+    .warnings-header {
+      background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #92400e;
+      border-bottom: 1px solid rgba(217, 119, 6, 0.3);
+    }
+    .warnings-body {
+      padding: 8px 10px 4px;
+      max-height: 270px;
+      overflow-y: auto;
+    }
+    .warning-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(217, 119, 6, 0.3);
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+    .warning-row.missing {
+      border-color: rgba(220, 38, 38, 0.28);
+      background: rgba(254, 242, 242, 0.72);
+    }
+    .warning-row.active-resolve {
+      outline: 2px solid var(--emerald);
+      background: rgba(236, 253, 245, 0.92);
+      border-color: var(--emerald);
+    }
+    .warning-row img {
+      width: 34px;
+      height: 34px;
+      border-radius: 0px;
+      object-fit: cover;
+      background: #d1d5db;
+      flex-shrink: 0;
+    }
+
+    /* Playlist Catalog Grid */
+    .catalog-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.68);
+      border: 1px solid rgba(0, 0, 0, 0.09);
+      border-radius: 7px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .catalog-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+    .cover-collage {
+      width: 56px;
+      height: 56px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      background: #9ca3af;
+      flex-shrink: 0;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+    .cover-collage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 0px;
+      display: block;
+    }
+    .editing-banner {
+      background: #ecfdf5;
+      border: 1px solid #10b981;
+      color: #064e3b;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Windows 7 Aero Glass Modals */
+    .aero-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 22, 28, 0.56);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .aero-modal-backdrop.open {
+      display: flex;
+    }
+    .aero-modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      background: rgba(247, 251, 254, 0.92);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 10px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.5), inset 0 1px 0 #fff;
+      overflow: hidden;
+    }
+    .aero-modal.compact {
+      max-width: 430px;
+    }
+    .aero-modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .aero-modal-footer {
+      padding: 10px 16px;
+      background: rgba(227, 238, 248, 0.72);
+      border-top: 1px solid rgba(0, 0, 0, 0.1);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .modal-section-heading {
+      margin: 12px 0 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .form-field {
+      margin-bottom: 12px;
+    }
+    .form-field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--emerald-dark);
+      margin-bottom: 4px;
+    }
+    .form-field input[type="text"] {
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="w7-window">
+    <div class="title-bar">
+      <h1>💿 sosa-pod — Offline DAP Library & Playlist Studio</h1>
+      <span id="trackCounter" style="font-size:12px; font-weight:600;">0 tracks indexed</span>
+    </div>
+
+    <div class="toolbar">
+      <label style="font-size:13px; font-weight:600;">Active Library:</label>
+      <select id="deviceSelect"></select>
+      <button class="aero-btn" id="addDeviceBtn" title="Add another Rockbox player or SD card">+ Device</button>
+
+      <input type="text" id="driveInput" placeholder="Drive path (e.g. E:/)" style="width:140px;" />
+      <button class="aero-btn primary" id="scanBtn">Scan Device</button>
+      <span id="scanStatus"></span>
+    </div>
+
+    <div class="main-grid">
+      <!-- LEFT: Offline Indexed Library (Grouped by Album or Songs) -->
+      <div class="pane">
+        <div class="pane-header">
+          <input type="text" id="searchInput" placeholder="Search indexed artist, song, or album..." style="flex:1;" />
+          <div class="view-toggle" title="Switch between Album view and flat Song list">
+            <button id="viewAlbumsBtn" class="active" type="button">Albums</button>
+            <button id="viewSongsBtn" type="button">Songs</button>
+          </div>
+        </div>
+        <div id="resolveBanner" class="resolve-banner" style="display:none;">
+          <span id="resolveBannerText"></span>
+          <button class="aero-btn mini" id="cancelResolveBtn">Cancel</button>
+        </div>
+        <div class="scroll-list" id="libraryList"></div>
+      </div>
+
+      <!-- RIGHT: Playlist Builder, Saved Catalog & Spotify CSV -->
+      <div class="pane" style="border-right:none;">
+        <div class="pane-header">
+          <div class="tabs">
+            <button class="aero-btn tab-btn active" data-tab="playlistTab">Builder (<span id="plCount">0</span>)</button>
+            <button class="aero-btn tab-btn" data-tab="catalogTab">Saved Playlists (<span id="catCount">0</span>)</button>
+            <button class="aero-btn tab-btn" data-tab="spotifyTab">Spotify CSV</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Offline Playlist Builder -->
+        <div id="playlistTab" class="scroll-list">
+          <div id="editingBanner" class="editing-banner" style="display:none;">
+            <span id="editingLabel">Editing saved playlist</span>
+            <button class="aero-btn" id="newMixBtn" style="padding:2px 8px; font-size:11px;">+ New Mix</button>
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+            <input type="text" id="playlistName" placeholder="Playlist name (e.g. Late Night Walk)" style="flex:1; min-width:150px;" />
+            <button class="aero-btn primary" id="savePlBtn">💾 Save</button>
+            <button class="aero-btn" id="exportBtn">Export .m3u8</button>
+            <button class="aero-btn" id="importM3uBuilderBtn" title="Import an existing .m3u or .m3u8 playlist">📥 Import .m3u</button>
+          </div>
+          <div id="importWarningsBox"></div>
+          <div id="playlistItems"></div>
+        </div>
+
+        <!-- TAB 2: Saved Playlists Catalog -->
+        <div id="catalogTab" class="scroll-list" style="display:none;">
+          <div class="catalog-toolbar">
+            <span style="font-size:12px; color:#374151;">Import playlists exported from MusicBee, Rockbox, or foobar2000:</span>
+            <button class="aero-btn primary" id="importM3uCatalogBtn">📥 Import .m3u / .m3u8</button>
+          </div>
+          <div id="catalogList"></div>
+        </div>
+
+        <!-- TAB 3: Spotify CSV Cross-Referencer -->
+        <div id="spotifyTab" class="scroll-list" style="display:none;">
+          <div style="background:rgba(255,255,255,0.75); padding:10px; border-radius:6px; margin-bottom:12px; border:1px solid rgba(0,0,0,0.08);">
+            <div style="font-size:12.5px; margin-bottom:8px;">
+              Upload a Spotify playlist CSV (e.g. from <b>Exportify</b>) to check which tracks are already indexed on the selected device:
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="file" id="csvFile" accept=".csv" style="flex:1;" />
+              <button class="aero-btn primary" id="checkCsvBtn">Scan CSV</button>
+            </div>
+          </div>
+          <div id="spotifyResults"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file picker shared by both .m3u/.m3u8 Import buttons -->
+  <input type="file" id="m3uFileInput" accept=".m3u,.m3u8" style="display:none;" />
+
+  <!-- Modal 1: M3U / M3U8 Import Summary -->
+  <div id="m3uImportModal" class="aero-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="m3uModalTitle">
+    <div class="aero-modal">
+      <div class="title-bar">
+        <h1 id="m3uModalTitle">📥 Import .m3u / .m3u8 Playlist</h1>
+        <button class="aero-btn" id="closeM3uModalTop" style="padding:2px 9px;">✕</button>
+      </div>
+      <div class="aero-modal-body" id="m3uModalBody"></div>
+      <div class="aero-modal-footer">
+        <button class="aero-btn" id="closeM3uModalBtn">Cancel</button>
+        <button class="aero-btn" id="loadM3uBuilderBtn">Load into Builder</button>
+        <button class="aero-btn primary" id="saveM3uCatalogBtn">Save Directly to Catalog</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Add Custom Device Profile -->
+  <div id="addDeviceModal" class="aero-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addDeviceModalTitle">
+    <div class="aero-modal compact">
+      <div class="title-bar">
+        <h1 id="addDeviceModalTitle">➕ Add Custom Device Profile</h1>
+        <button class="aero-btn" id="closeDeviceModalTop" style="padding:2px 9px;">✕</button>
+      </div>
+      <div class="aero-modal-body">
+        <div class="form-field">
+          <label for="newDeviceName">Device / SD Card Name</label>
+          <input type="text" id="newDeviceName" placeholder="e.g. iPod Classic 7th Gen (Rockbox)" />
+        </div>
+        <div class="form-field" style="margin-bottom:4px;">
+          <label for="newDeviceDrive">Default Drive Path</label>
+          <input type="text" id="newDeviceDrive" placeholder="e.g. G:/" />
+        </div>
+        <div id="addDeviceError" style="color:#991b1b; font-size:12px; font-weight:600; margin-top:6px;"></div>
+      </div>
+      <div class="aero-modal-footer">
+        <button class="aero-btn" id="cancelDeviceModalBtn">Cancel</button>
+        <button class="aero-btn primary" id="confirmAddDeviceBtn">Add Device</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let devices = [];
+    let currentDevice = "ipod_video";
+    let library = [];
+    let libraryViewMode = "albums"; // "albums" | "songs"
+    let expandedAlbums = new Set();
+    let currentAlbumGroups = [];
+    let playlist = [];
+    let editingPlaylistId = null;
+    let savedPlaylists = [];
+    let spState = { suggested_name: "", matched: [], possible: [], missing: [] };
+    let m3uImportState = null;
+    let importWarnings = [];
+    let warningsCollapsed = false;
+    let resolveTarget = null; // { source: "builder", uid } | { source: "spotify-possible", idx } | { source: "spotify-missing", idx }
+    let warningUidCounter = 1;
+    let dragSrcIdx = null;
+    let searchDebounceTimer = null;
+
+    const deviceSelect = document.getElementById("deviceSelect");
+    const driveInput = document.getElementById("driveInput");
+    const scanStatus = document.getElementById("scanStatus");
+    const libraryList = document.getElementById("libraryList");
+    const playlistItems = document.getElementById("playlistItems");
+    const m3uFileInput = document.getElementById("m3uFileInput");
+    const m3uImportModal = document.getElementById("m3uImportModal");
+    const addDeviceModal = document.getElementById("addDeviceModal");
+
+    const PLACEHOLDER_SVG = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2244%22 height=%2244%22><rect width=%2244%22 height=%2244%22 fill=%22%239ca3af%22/></svg>';
+
+    function imgTag(src, alt = "") {
+      const safeSrc = src || PLACEHOLDER_SVG;
+      return `<img src="${safeSrc}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.onerror=null;this.src=PLACEHOLDER_SVG;" />`;
+    }
+
+    function fmtDuration(sec) {
+      const s = Number(sec) || 0;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r < 10 ? "0" : ""}${r}`;
+    }
+
+    async function loadDevices(selectId = null) {
+      const res = await fetch("/api/devices");
+      devices = await res.json();
+      deviceSelect.innerHTML = devices.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join("");
+      if (selectId && devices.some(d => d.id === selectId)) {
+        currentDevice = selectId;
+      } else if (!devices.some(d => d.id === currentDevice) && devices.length) {
+        currentDevice = devices[0].id;
+      }
+      deviceSelect.value = currentDevice;
+      const activeDev = devices.find(d => d.id === currentDevice);
+      driveInput.value = activeDev ? (activeDev.last_drive || "") : "";
+      await Promise.all([loadTracks(), loadPlaylists()]);
+    }
+
+    deviceSelect.addEventListener("change", async () => {
+      currentDevice = deviceSelect.value;
+      const dev = devices.find(d => d.id === currentDevice);
+      driveInput.value = dev ? (dev.last_drive || "") : "";
+      expandedAlbums.clear();
+      resetBuilder();
+      spState = { suggested_name: "", matched: [], possible: [], missing: [] };
+      document.getElementById("spotifyResults").innerHTML = "";
+      document.getElementById("searchInput").value = "";
+      await Promise.all([loadTracks(), loadPlaylists()]);
+    });
+
+    // ============================================================
+    // ADD CUSTOM DEVICE PROFILE
+    // ============================================================
+    function openAddDeviceModal() {
+      document.getElementById("newDeviceName").value = "";
+      document.getElementById("newDeviceDrive").value = "";
+      document.getElementById("addDeviceError").textContent = "";
+      addDeviceModal.classList.add("open");
+      setTimeout(() => document.getElementById("newDeviceName").focus(), 30);
+    }
+
+    function closeAddDeviceModal() {
+      addDeviceModal.classList.remove("open");
+    }
+
+    document.getElementById("addDeviceBtn").addEventListener("click", openAddDeviceModal);
+    document.getElementById("closeDeviceModalTop").addEventListener("click", closeAddDeviceModal);
+    document.getElementById("cancelDeviceModalBtn").addEventListener("click", closeAddDeviceModal);
+    addDeviceModal.addEventListener("click", (e) => {
+      if (e.target === addDeviceModal) closeAddDeviceModal();
+    });
+
+    async function submitNewDevice() {
+      const name = document.getElementById("newDeviceName").value.trim();
+      const lastDrive = document.getElementById("newDeviceDrive").value.trim();
+      const errBox = document.getElementById("addDeviceError");
+      if (!name) {
+        errBox.textContent = "Please enter a name for the device.";
+        return;
+      }
+      errBox.textContent = "";
+      const res = await fetch("/api/devices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, last_drive: lastDrive })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.detail || "Could not create device.";
+        return;
+      }
+      closeAddDeviceModal();
+      expandedAlbums.clear();
+      resetBuilder();
+      spState = { suggested_name: "", matched: [], possible: [], missing: [] };
+      document.getElementById("spotifyResults").innerHTML = "";
+      document.getElementById("searchInput").value = "";
+      await loadDevices(data.id);
+      scanStatus.textContent = `✅ Added "${data.name}"`;
+    }
+
+    document.getElementById("confirmAddDeviceBtn").addEventListener("click", submitNewDevice);
+    document.getElementById("newDeviceDrive").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitNewDevice();
+    });
+    document.getElementById("newDeviceName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitNewDevice();
+    });
+
+    // ============================================================
+    // LIBRARY (ALBUM-GROUPED & SONGS VIEW)
+    // ============================================================
+    document.getElementById("viewAlbumsBtn").addEventListener("click", () => {
+      libraryViewMode = "albums";
+      document.getElementById("viewAlbumsBtn").classList.add("active");
+      document.getElementById("viewSongsBtn").classList.remove("active");
+      renderLibrary();
+    });
+
+    document.getElementById("viewSongsBtn").addEventListener("click", () => {
+      libraryViewMode = "songs";
+      document.getElementById("viewSongsBtn").classList.add("active");
+      document.getElementById("viewAlbumsBtn").classList.remove("active");
+      renderLibrary();
+    });
+
+    async function loadTracks(q = "") {
+      const res = await fetch(`/api/tracks?device_id=${encodeURIComponent(currentDevice)}&q=${encodeURIComponent(q)}`);
+      library = await res.json();
+      const albumGroups = buildAlbumGroups(library);
+      currentAlbumGroups = albumGroups;
+      document.getElementById("trackCounter").textContent = `${library.length.toLocaleString()} tracks • ${albumGroups.length.toLocaleString()} albums`;
+      renderLibrary();
+    }
+
+    async function loadPlaylists() {
+      const res = await fetch(`/api/playlists?device_id=${encodeURIComponent(currentDevice)}`);
+      savedPlaylists = await res.json();
+      document.getElementById("catCount").textContent = savedPlaylists.length;
+      renderCatalog();
+    }
+
+    function buildAlbumGroups(tracks) {
+      const map = new Map();
+      for (const t of tracks) {
+        const albumName = (t.album || "Unknown Album").trim() || "Unknown Album";
+        const slashIdx = (t.rel_path || "").lastIndexOf("/");
+        const folder = slashIdx > 0 ? t.rel_path.slice(0, slashIdx).toLowerCase() : "";
+        const key = `${albumName.toLowerCase()}||${folder}`;
+        let grp = map.get(key);
+        if (!grp) {
+          grp = {
+            key,
+            album: albumName,
+            artistCounts: new Map(),
+            cover: "",
+            totalDuration: 0,
+            tracks: []
+          };
+          map.set(key, grp);
+        }
+        grp.tracks.push(t);
+        grp.totalDuration += (t.duration || 0);
+        if (!grp.cover && t.cover_thumb) grp.cover = t.cover_thumb;
+        const art = (t.artist || "Unknown Artist").trim() || "Unknown Artist";
+        grp.artistCounts.set(art, (grp.artistCounts.get(art) || 0) + 1);
+      }
+
+      const groups = [];
+      for (const grp of map.values()) {
+        // Pick primary artist or "Various Artists" if compilation with many artists
+        let topArtist = "Unknown Artist";
+        let topCount = 0;
+        for (const [art, cnt] of grp.artistCounts.entries()) {
+          if (cnt > topCount) {
+            topArtist = art;
+            topCount = cnt;
+          }
+        }
+        const artistLabel = (grp.artistCounts.size > 3 && topCount < grp.tracks.length * 0.5)
+          ? "Various Artists"
+          : topArtist;
+
+        // Sort tracks within album by rel_path (preserves track numbers 01, 02, ...)
+        grp.tracks.sort((a, b) => (a.rel_path || "").localeCompare(b.rel_path || "", undefined, { numeric: true, sensitivity: "base" }));
+        groups.push({
+          key: grp.key,
+          album: grp.album,
+          artist: artistLabel,
+          cover: grp.cover,
+          totalDuration: grp.totalDuration,
+          tracks: grp.tracks
+        });
+      }
+
+      groups.sort((a, b) => {
+        const artCmp = a.artist.localeCompare(b.artist, undefined, { sensitivity: "base" });
+        if (artCmp !== 0) return artCmp;
+        return a.album.localeCompare(b.album, undefined, { sensitivity: "base" });
+      });
+      return groups;
+    }
+
+    function toggleAlbumGroup(albumIdx) {
+      const grp = currentAlbumGroups[albumIdx];
+      if (!grp) return;
+      if (expandedAlbums.has(grp.key)) {
+        expandedAlbums.delete(grp.key);
+      } else {
+        expandedAlbums.add(grp.key);
+      }
+      renderLibrary();
+    }
+
+    function addAlbumToPlaylist(event, albumIdx) {
+      event.stopPropagation();
+      const grp = currentAlbumGroups[albumIdx];
+      if (!grp) return;
+      const existingIds = new Set(playlist.map(p => p.id));
+      let addedAny = false;
+      for (const t of grp.tracks) {
+        if (!existingIds.has(t.id)) {
+          playlist.push(t);
+          existingIds.add(t.id);
+          addedAny = true;
+        }
+      }
+      if (addedAny) {
+        renderPlaylist();
+        renderLibrary();
+      }
+    }
+
+    function getResolveTargetLabel() {
+      if (!resolveTarget) return null;
+      if (resolveTarget.source === "builder") {
+        const warn = importWarnings.find(w => w.uid === resolveTarget.uid);
+        return warn ? warn.entry.label : null;
+      }
+      if (resolveTarget.source === "spotify-possible") {
+        const item = spState.possible[resolveTarget.idx];
+        return item ? `${item.spotify.title} — ${item.spotify.artist}` : null;
+      }
+      if (resolveTarget.source === "spotify-missing") {
+        const item = spState.missing[resolveTarget.idx];
+        return item ? `${item.title} — ${item.artist}` : null;
+      }
+      return null;
+    }
+
+    function renderResolveBanner() {
+      const banner = document.getElementById("resolveBanner");
+      const textEl = document.getElementById("resolveBannerText");
+      const label = getResolveTargetLabel();
+      if (!label) {
+        resolveTarget = null;
+        banner.style.display = "none";
+        return;
+      }
+      const saveNote = resolveTarget.source.startsWith("spotify")
+        ? " (match will be saved for future CSV scans)"
+        : "";
+      textEl.innerHTML = `🔍 Picking match for: <b>${escapeHtml(label)}</b> — click <b>✓ Use Match</b> on any track below${saveNote}`;
+      banner.style.display = "flex";
+    }
+
+    document.getElementById("cancelResolveBtn").addEventListener("click", () => {
+      resolveTarget = null;
+      renderResolveBanner();
+      renderImportWarnings();
+      if (spState.matched.length || spState.possible.length || spState.missing.length) {
+        renderSpotifyResults();
+      }
+      renderLibrary();
+    });
+
+    function renderTrackActionBtn(track, inPlaylistIds) {
+      const added = inPlaylistIds.has(track.id);
+      if (resolveTarget !== null) {
+        const isBuilderTarget = resolveTarget.source === "builder";
+        const btnText = (isBuilderTarget && added) ? "✓ Use (In Mix)" : "✓ Use Match";
+        return `<button class="aero-btn primary mini" onclick="resolveWithTrack(${track.id})" title="Match with this track">${btnText}</button>`;
+      }
+      if (added) {
+        return `<span class="badge-added" title="Already in active playlist">✓ Added</span>`;
+      }
+      return `<button class="aero-btn mini" onclick="addToPlaylist(${track.id})">+ Add</button>`;
+    }
+
+    function renderLibrary() {
+      renderResolveBanner();
+
+      if (!library.length) {
+        const q = document.getElementById("searchInput").value.trim();
+        libraryList.innerHTML = q
+          ? `<p style="font-size:13px; color:#4b5563;">No indexed tracks match "<b>${escapeHtml(q)}</b>".</p>`
+          : `<p style="font-size:13px; color:#4b5563;">No tracks indexed for this device yet. Plug it in, verify its drive letter above, and click <b>Scan Device</b>.</p>`;
+        return;
+      }
+
+      const inPlaylistIds = new Set(playlist.map(t => t.id));
+      const isSearching = document.getElementById("searchInput").value.trim().length > 0;
+
+      if (libraryViewMode === "songs") {
+        // Cap initial flat-list render if huge & not filtered to keep DOM responsive
+        const MAX_FLAT = 500;
+        const slice = (!isSearching && library.length > MAX_FLAT) ? library.slice(0, MAX_FLAT) : library;
+        const notice = slice.length < library.length
+          ? `<div style="font-size:12px; color:#4b5563; background:rgba(255,255,255,0.75); border:1px solid rgba(0,0,0,0.08); border-radius:6px; padding:7px 10px; margin-bottom:8px;">Showing first ${MAX_FLAT} of ${library.length.toLocaleString()} songs. Use search above or switch to <b>Albums</b> view to browse all tracks smoothly.</div>`
+          : "";
+
+        libraryList.innerHTML = notice + slice.map(t => {
+          const added = inPlaylistIds.has(t.id);
+          return `
+            <div class="track-row${added ? " in-playlist" : ""}">
+              ${imgTag(t.cover_thumb, t.album)}
+              <div class="track-meta">
+                <div class="track-title">${escapeHtml(t.title)}</div>
+                <div class="track-sub">${escapeHtml(t.artist)} — ${escapeHtml(t.album)}</div>
+              </div>
+              ${renderTrackActionBtn(t, inPlaylistIds)}
+            </div>
+          `;
+        }).join("");
+        return;
+      }
+
+      // Default: Grouped by Album
+      const groups = currentAlbumGroups;
+      const autoExpandSearch = isSearching && groups.length <= 25;
+
+      libraryList.innerHTML = groups.map((grp, idx) => {
+        const isExpanded = autoExpandSearch || expandedAlbums.has(grp.key);
+        const addedCount = grp.tracks.reduce((acc, t) => acc + (inPlaylistIds.has(t.id) ? 1 : 0), 0);
+        const allAdded = addedCount === grp.tracks.length && grp.tracks.length > 0;
+        const mins = Math.max(1, Math.round((grp.totalDuration || 0) / 60));
+
+        let statusChip = "";
+        if (allAdded) {
+          statusChip = `<span class="badge-added">✓ Added</span>`;
+        } else if (addedCount > 0) {
+          statusChip = `<span class="badge-added" style="padding:2px 8px; font-size:11px;">✓ ${addedCount}/${grp.tracks.length}</span>`;
+        }
+
+        const tracksHtml = isExpanded ? `
+          <div class="album-tracks">
+            ${grp.tracks.map(t => {
+              const added = inPlaylistIds.has(t.id);
+              const showTrackArtist = t.artist && t.artist.toLowerCase() !== grp.artist.toLowerCase();
+              return `
+                <div class="album-track-row${added ? " in-playlist" : ""}">
+                  <div class="track-meta">
+                    <div class="track-title">${escapeHtml(t.title)}</div>
+                    ${showTrackArtist ? `<div class="track-sub">${escapeHtml(t.artist)}</div>` : ""}
+                  </div>
+                  <span class="track-dur">${fmtDuration(t.duration)}</span>
+                  ${renderTrackActionBtn(t, inPlaylistIds)}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        ` : "";
+
+        return `
+          <div class="album-group${isExpanded ? " expanded" : ""}">
+            <div class="album-header" onclick="toggleAlbumGroup(${idx})">
+              <span class="album-chevron">${isExpanded ? "▾" : "▸"}</span>
+              ${imgTag(grp.cover, grp.album)}
+              <div class="track-meta">
+                <div class="track-title">${escapeHtml(grp.album)}</div>
+                <div class="track-sub">${escapeHtml(grp.artist)} • ${grp.tracks.length} ${grp.tracks.length === 1 ? "track" : "tracks"} • ${mins} min</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                ${statusChip}
+                ${(!allAdded && resolveTarget === null)
+                  ? `<button class="aero-btn mini" onclick="addAlbumToPlaylist(event, ${idx})" title="Add all tracks in this album">+ Album</button>`
+                  : ""
+                }
+              </div>
+            </div>
+            ${tracksHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ============================================================
+    // PLAYLIST BUILDER & IMPORT WARNING RESOLUTION
+    // ============================================================
+    function findTrackById(id) {
+      return library.find(t => t.id === id)
+        || (window._lastMatched || []).find(t => t.id === id)
+        || playlist.find(t => t.id === id)
+        || (importWarnings.find(w => w.local_track && w.local_track.id === id) || {}).local_track;
+    }
+
+    function insertTrackAtImportPosition(track, origPos) {
+      if (playlist.some(p => p.id === track.id)) return;
+      const copy = { ...track };
+      if (origPos !== undefined && origPos !== null) {
+        copy._importPos = origPos;
+        const insertIdx = playlist.findIndex(p => p._importPos !== undefined && p._importPos !== null && p._importPos > origPos);
+        if (insertIdx !== -1) {
+          playlist.splice(insertIdx, 0, copy);
+          return;
+        }
+      }
+      playlist.push(copy);
+    }
+
+    function addToPlaylist(id) {
+      const track = findTrackById(id);
+      if (track && !playlist.some(p => p.id === id)) {
+        playlist.push(track);
+        renderPlaylist();
+        renderLibrary();
+      }
+    }
+
+    function moveTrack(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= playlist.length) return;
+      const tmp = playlist[idx];
+      playlist[idx] = playlist[target];
+      playlist[target] = tmp;
+      renderPlaylist();
+    }
+
+    function removeFromPlaylist(idx) {
+      playlist.splice(idx, 1);
+      renderPlaylist();
+      renderLibrary();
+    }
+
+    function resetBuilder() {
+      editingPlaylistId = null;
+      playlist = [];
+      importWarnings = [];
+      if (resolveTarget && resolveTarget.source === "builder") resolveTarget = null;
+      warningsCollapsed = false;
+      document.getElementById("playlistName").value = "";
+      document.getElementById("editingBanner").style.display = "none";
+      renderImportWarnings();
+      renderPlaylist();
+      renderLibrary();
+    }
+
+    document.getElementById("newMixBtn").addEventListener("click", resetBuilder);
+
+    async function persistSpotifyDecision(spTitle, spArtist, trackId, status) {
+      try {
+        await fetch("/api/spotify-decision", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            device_id: currentDevice,
+            sp_title: spTitle,
+            sp_artist: spArtist,
+            track_id: trackId,
+            status: status
+          })
+        });
+      } catch (e) {
+        console.error("Failed to save Spotify override:", e);
+      }
+    }
+
+    function toggleWarningsPanel() {
+      warningsCollapsed = !warningsCollapsed;
+      renderImportWarnings();
+    }
+
+    function dismissAllWarnings() {
+      importWarnings = [];
+      if (resolveTarget && resolveTarget.source === "builder") resolveTarget = null;
+      renderImportWarnings();
+      renderLibrary();
+    }
+
+    function dismissWarning(uid) {
+      importWarnings = importWarnings.filter(w => w.uid !== uid);
+      if (resolveTarget && resolveTarget.source === "builder" && resolveTarget.uid === uid) {
+        resolveTarget = null;
+      }
+      renderImportWarnings();
+      renderLibrary();
+    }
+
+    async function acceptReviewWarning(uid) {
+      const warn = importWarnings.find(w => w.uid === uid);
+      if (!warn || !warn.local_track) return;
+      insertTrackAtImportPosition(warn.local_track, warn.entry.position);
+      if (warn.source === "spotify" && warn.spotify) {
+        await persistSpotifyDecision(warn.spotify.title, warn.spotify.artist, warn.local_track.id, "approved");
+      }
+      importWarnings = importWarnings.filter(w => w.uid !== uid);
+      if (resolveTarget && resolveTarget.source === "builder" && resolveTarget.uid === uid) {
+        resolveTarget = null;
+      }
+      renderImportWarnings();
+      renderPlaylist();
+      renderLibrary();
+    }
+
+    function startResolveWarning(uid) {
+      const warn = importWarnings.find(w => w.uid === uid);
+      if (!warn) return;
+      resolveTarget = { source: "builder", uid };
+      const query = (warn.entry.hint_title || warn.entry.label || "").replace(/^\d+[\s._-]+/, "").trim();
+      const searchBox = document.getElementById("searchInput");
+      searchBox.value = query;
+      renderImportWarnings();
+      loadTracks(query);
+      searchBox.focus();
+      searchBox.select();
+    }
+
+    function startResolveSpotify(kind, idx) {
+      let query = "";
+      if (kind === "possible") {
+        const item = spState.possible[idx];
+        if (!item) return;
+        resolveTarget = { source: "spotify-possible", idx };
+        query = (item.spotify.title || "").trim();
+      } else {
+        const item = spState.missing[idx];
+        if (!item) return;
+        resolveTarget = { source: "spotify-missing", idx };
+        query = (item.title || "").trim();
+      }
+      const searchBox = document.getElementById("searchInput");
+      searchBox.value = query;
+      renderSpotifyResults();
+      loadTracks(query);
+      searchBox.focus();
+      searchBox.select();
+    }
+
+    async function resolveWithTrack(trackId) {
+      if (!resolveTarget) return;
+      const track = findTrackById(trackId);
+      if (!track) return;
+
+      if (resolveTarget.source === "builder") {
+        const warn = importWarnings.find(w => w.uid === resolveTarget.uid);
+        if (!warn) {
+          resolveTarget = null;
+          renderLibrary();
+          return;
+        }
+        insertTrackAtImportPosition(track, warn.entry.position);
+        if (warn.source === "spotify" && warn.spotify) {
+          await persistSpotifyDecision(warn.spotify.title, warn.spotify.artist, track.id, "approved");
+        }
+        importWarnings = importWarnings.filter(w => w.uid !== resolveTarget.uid);
+        resolveTarget = null;
+        renderImportWarnings();
+        renderPlaylist();
+        renderLibrary();
+        return;
+      }
+
+      if (resolveTarget.source === "spotify-possible") {
+        const item = spState.possible[resolveTarget.idx];
+        if (!item) {
+          resolveTarget = null;
+          renderLibrary();
+          return;
+        }
+        await persistSpotifyDecision(item.spotify.title, item.spotify.artist, track.id, "approved");
+        spState.possible.splice(resolveTarget.idx, 1);
+        spState.matched.push({
+          spotify: item.spotify,
+          score: 100,
+          local_track: track,
+          position: item.position
+        });
+        spState.matched.sort((a, b) => (a.position ?? 999999) - (b.position ?? 999999));
+        resolveTarget = null;
+        renderSpotifyResults();
+        renderLibrary();
+        return;
+      }
+
+      if (resolveTarget.source === "spotify-missing") {
+        const m = spState.missing[resolveTarget.idx];
+        if (!m) {
+          resolveTarget = null;
+          renderLibrary();
+          return;
+        }
+        await persistSpotifyDecision(m.title, m.artist, track.id, "approved");
+        spState.missing.splice(resolveTarget.idx, 1);
+        spState.matched.push({
+          spotify: { title: m.title, artist: m.artist, album: m.album },
+          score: 100,
+          local_track: track,
+          position: m.position
+        });
+        spState.matched.sort((a, b) => (a.position ?? 999999) - (b.position ?? 999999));
+        resolveTarget = null;
+        renderSpotifyResults();
+        renderLibrary();
+      }
+    }
+
+    function renderImportWarnings() {
+      const box = document.getElementById("importWarningsBox");
+      if (!importWarnings.length) {
+        box.innerHTML = "";
+        return;
+      }
+
+      const reviewCount = importWarnings.filter(w => w.type === "review").length;
+      const missingCount = importWarnings.filter(w => w.type === "missing").length;
+
+      box.innerHTML = `
+        <div class="warnings-panel">
+          <div class="warnings-header">
+            <span>⚠️ ${importWarnings.length} Unmatched / Close Track${importWarnings.length === 1 ? "" : "s"} to Resolve
+              ${reviewCount ? `<span class="badge-review" style="margin-left:4px;">🟡 ${reviewCount} Close</span>` : ""}
+              ${missingCount ? `<span class="badge-miss" style="margin-left:4px;">❌ ${missingCount} Missing</span>` : ""}
+            </span>
+            <div style="display:flex; gap:5px;">
+              <button class="aero-btn mini" onclick="toggleWarningsPanel()">${warningsCollapsed ? "Show" : "Hide"}</button>
+              <button class="aero-btn mini danger" onclick="dismissAllWarnings()">Dismiss All</button>
+            </div>
+          </div>
+          ${warningsCollapsed ? "" : `
+            <div class="warnings-body">
+              ${importWarnings.map(w => {
+                const isActive = resolveTarget && resolveTarget.source === "builder" && resolveTarget.uid === w.uid;
+                const srcPrefix = w.source === "spotify" ? "Spotify" : "File";
+                if (w.type === "review" && w.local_track) {
+                  return `
+                    <div class="warning-row${isActive ? " active-resolve" : ""}">
+                      ${imgTag(w.local_track.cover_thumb, w.local_track.album)}
+                      <div class="track-meta">
+                        <div class="track-title">${srcPrefix}: ${escapeHtml(w.entry.label)}</div>
+                        <div class="track-sub" style="color:#065f46; font-weight:600;">
+                          Suggested (${w.score}%): ${escapeHtml(w.local_track.title)} — ${escapeHtml(w.local_track.artist)}
+                        </div>
+                      </div>
+                      <div style="display:flex; gap:4px; flex-shrink:0;">
+                        <button class="aero-btn primary mini" onclick="acceptReviewWarning(${w.uid})" title="Accept suggested local track">✓ Accept</button>
+                        <button class="aero-btn mini" onclick="startResolveWarning(${w.uid})" title="Search library for another match">🔍</button>
+                        <button class="aero-btn danger mini" onclick="dismissWarning(${w.uid})" title="Dismiss warning">✕</button>
+                      </div>
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="warning-row missing${isActive ? " active-resolve" : ""}">
+                    <div class="track-meta">
+                      <div class="track-title">${escapeHtml(w.entry.label)}</div>
+                      <div class="track-sub">${escapeHtml(w.entry.raw_path || w.entry.subtitle || "")}</div>
+                    </div>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                      <button class="aero-btn mini" onclick="startResolveWarning(${w.uid})" title="Search your indexed library to match this song">🔍 Find</button>
+                      <button class="aero-btn danger mini" onclick="dismissWarning(${w.uid})" title="Dismiss warning">✕</button>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderPlaylist() {
+      document.getElementById("plCount").textContent = playlist.length;
+      if (!playlist.length) {
+        playlistItems.innerHTML = `<p style="font-size:13px; color:#4b5563;">Click <b>+ Add</b> on indexed songs—or click <b>📥 Import .m3u</b>—to build a Rockbox playlist offline.</p>`;
+        return;
+      }
+      playlistItems.innerHTML = playlist.map((t, i) => `
+        <div class="track-row draggable-row" draggable="true" data-index="${i}">
+          <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
+          <span style="font-size:12px; font-weight:700; width:22px;">${i + 1}.</span>
+          ${imgTag(t.cover_thumb, t.album)}
+          <div class="track-meta">
+            <div class="track-title">${escapeHtml(t.title)}</div>
+            <div class="track-sub">${escapeHtml(t.artist)} • ${escapeHtml(t.rel_path)}</div>
+          </div>
+          <div style="display:flex; gap:3px;">
+            <button class="aero-btn" style="padding:3px 7px;" onclick="moveTrack(${i}, -1)" title="Move Up">↑</button>
+            <button class="aero-btn" style="padding:3px 7px;" onclick="moveTrack(${i}, 1)" title="Move Down">↓</button>
+            <button class="aero-btn danger" style="padding:3px 7px;" onclick="removeFromPlaylist(${i})" title="Remove">✕</button>
+          </div>
+        </div>
+      `).join("");
+
+      attachPlaylistDragHandlers();
+    }
+
+    function attachPlaylistDragHandlers() {
+      const rows = playlistItems.querySelectorAll(".draggable-row");
+      rows.forEach(row => {
+        row.addEventListener("dragstart", (e) => {
+          dragSrcIdx = Number(row.dataset.index);
+          row.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(dragSrcIdx));
+        });
+
+        row.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          const targetIdx = Number(row.dataset.index);
+          if (dragSrcIdx === null || targetIdx === dragSrcIdx) return;
+          const rect = row.getBoundingClientRect();
+          const insertAfter = e.clientY > rect.top + rect.height / 2;
+          row.classList.toggle("drag-over-bottom", insertAfter);
+          row.classList.toggle("drag-over-top", !insertAfter);
+        });
+
+        row.addEventListener("dragleave", () => {
+          row.classList.remove("drag-over-top", "drag-over-bottom");
+        });
+
+        row.addEventListener("drop", (e) => {
+          e.preventDefault();
+          const targetIdx = Number(row.dataset.index);
+          const rect = row.getBoundingClientRect();
+          const insertAfter = e.clientY > rect.top + rect.height / 2;
+          row.classList.remove("drag-over-top", "drag-over-bottom");
+
+          if (dragSrcIdx === null || dragSrcIdx === targetIdx) return;
+          const [moved] = playlist.splice(dragSrcIdx, 1);
+          let destIdx = targetIdx;
+          if (dragSrcIdx < targetIdx) destIdx -= 1;
+          if (insertAfter) destIdx += 1;
+          playlist.splice(destIdx, 0, moved);
+          dragSrcIdx = null;
+          renderPlaylist();
+        });
+
+        row.addEventListener("dragend", () => {
+          dragSrcIdx = null;
+          playlistItems.querySelectorAll(".draggable-row").forEach(r => {
+            r.classList.remove("dragging", "drag-over-top", "drag-over-bottom");
+          });
+        });
+      });
+    }
+
+    // ============================================================
+    // SAVED PLAYLISTS CATALOG
+    // ============================================================
+    function renderCatalog() {
+      const box = document.getElementById("catalogList");
+      if (!savedPlaylists.length) {
+        box.innerHTML = `<p style="font-size:13px; color:#4b5563;">No saved playlists for this device yet. Build one in the <b>Builder</b> tab, or click <b>📥 Import .m3u / .m3u8</b> above!</p>`;
+        return;
+      }
+      box.innerHTML = savedPlaylists.map(pl => {
+        const thumbs = [0, 1, 2, 3].map(i => imgTag(pl.covers[i], pl.name)).join("");
+        const mins = Math.floor((pl.total_duration || 0) / 60);
+        return `
+          <div class="catalog-card">
+            <div class="cover-collage">${thumbs}</div>
+            <div class="track-meta">
+              <div class="track-title" style="font-size:14px;">${escapeHtml(pl.name)}</div>
+              <div class="track-sub">${pl.track_count} tracks • ${mins} min • Updated ${escapeHtml(pl.updated_at)}</div>
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button class="aero-btn primary" onclick="editSavedPlaylist(${pl.id})">✎ Edit</button>
+              <button class="aero-btn" onclick="exportSavedPlaylist(${pl.id})">.m3u8</button>
+              <button class="aero-btn danger" onclick="deleteSavedPlaylist(${pl.id})">🗑</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function editSavedPlaylist(plId) {
+      const pl = savedPlaylists.find(p => p.id === plId);
+      if (!pl) return;
+      editingPlaylistId = pl.id;
+      playlist = [...pl.tracks];
+      importWarnings = [];
+      if (resolveTarget && resolveTarget.source === "builder") resolveTarget = null;
+      document.getElementById("playlistName").value = pl.name;
+      document.getElementById("editingLabel").textContent = `Editing: ${pl.name}`;
+      document.getElementById("editingBanner").style.display = "flex";
+      renderImportWarnings();
+      renderPlaylist();
+      renderLibrary();
+      document.querySelector('[data-tab="playlistTab"]').click();
+    }
+
+    async function exportSavedPlaylist(plId) {
+      const pl = savedPlaylists.find(p => p.id === plId);
+      if (!pl || !pl.tracks.length) return alert("This playlist has no tracks.");
+      await triggerM3u8Download(pl.name, pl.tracks.map(t => t.id));
+    }
+
+    async function deleteSavedPlaylist(plId) {
+      if (!confirm("Delete this saved playlist from your catalog?")) return;
+      await fetch(`/api/playlists/${plId}`, { method: "DELETE" });
+      if (editingPlaylistId === plId) resetBuilder();
+      await loadPlaylists();
+    }
+
+    document.getElementById("savePlBtn").addEventListener("click", async () => {
+      if (!playlist.length) return alert("Add at least one track before saving.");
+      const name = document.getElementById("playlistName").value.trim() || "sosa_pod_mix";
+      const res = await fetch("/api/playlists", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          playlist_id: editingPlaylistId,
+          device_id: currentDevice,
+          name: name,
+          track_ids: playlist.map(t => t.id)
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        editingPlaylistId = data.playlist_id;
+        document.getElementById("playlistName").value = data.name;
+        document.getElementById("editingLabel").textContent = `Editing: ${data.name}`;
+        document.getElementById("editingBanner").style.display = "flex";
+        await loadPlaylists();
+        alert(`Saved "${data.name}" to your catalog!`);
+      }
+    });
+
+    // ============================================================
+    // M3U / M3U8 IMPORTER UI & MODAL
+    // ============================================================
+    function triggerM3uPicker() {
+      m3uFileInput.value = "";
+      m3uFileInput.click();
+    }
+
+    document.getElementById("importM3uCatalogBtn").addEventListener("click", triggerM3uPicker);
+    document.getElementById("importM3uBuilderBtn").addEventListener("click", triggerM3uPicker);
+
+    function closeM3uModal() {
+      m3uImportModal.classList.remove("open");
+    }
+
+    document.getElementById("closeM3uModalTop").addEventListener("click", closeM3uModal);
+    document.getElementById("closeM3uModalBtn").addEventListener("click", closeM3uModal);
+    m3uImportModal.addEventListener("click", (e) => {
+      if (e.target === m3uImportModal) closeM3uModal();
+    });
+
+    m3uFileInput.addEventListener("change", async () => {
+      if (!m3uFileInput.files.length) return;
+      const file = m3uFileInput.files[0];
+      const body = document.getElementById("m3uModalBody");
+      document.getElementById("m3uModalTitle").textContent = `📥 Importing: ${file.name}`;
+      body.innerHTML = `<p style="font-size:13px; color:#374151;">Parsing and matching tracks against the active device library...</p>`;
+      document.getElementById("loadM3uBuilderBtn").disabled = true;
+      document.getElementById("saveM3uCatalogBtn").disabled = true;
+      m3uImportModal.classList.add("open");
+
+      const form = new FormData();
+      form.append("device_id", currentDevice);
+      form.append("file", file);
+
+      try {
+        const res = await fetch("/api/import-m3u", { method: "POST", body: form });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        m3uImportState = {
+          suggested_name: data.suggested_name || "Imported Playlist",
+          matched_tracks: data.matched_tracks || [],
+          review_tracks: data.review_tracks || [],
+          missing_entries: data.missing_entries || [],
+          filename: file.name
+        };
+        renderM3uImportModal();
+      } catch (err) {
+        body.innerHTML = `<div style="color:#991b1b; background:#fee2e2; padding:10px; border-radius:6px; font-size:12.5px;">❌ Error importing playlist: ${escapeHtml(err.message)}</div>`;
+      }
+    });
+
+    function approveM3uReview(idx) {
+      if (!m3uImportState) return;
+      const item = m3uImportState.review_tracks[idx];
+      if (!item) return;
+      const currentNameInput = document.getElementById("m3uImportName");
+      if (currentNameInput) m3uImportState.suggested_name = currentNameInput.value;
+
+      m3uImportState.review_tracks.splice(idx, 1);
+      if (!m3uImportState.matched_tracks.some(t => t.id === item.local_track.id)) {
+        const newTrack = {
+          ...item.local_track,
+          match_method: "fuzzy",
+          match_score: item.score,
+          position: item.entry.position
+        };
+        const insertIdx = m3uImportState.matched_tracks.findIndex(
+          t => t.position !== undefined && item.entry.position !== undefined && t.position > item.entry.position
+        );
+        if (insertIdx !== -1) {
+          m3uImportState.matched_tracks.splice(insertIdx, 0, newTrack);
+        } else {
+          m3uImportState.matched_tracks.push(newTrack);
+        }
+      }
+      renderM3uImportModal();
+    }
+
+    function skipM3uReview(idx) {
+      if (!m3uImportState) return;
+      const item = m3uImportState.review_tracks[idx];
+      if (!item) return;
+      const currentNameInput = document.getElementById("m3uImportName");
+      if (currentNameInput) m3uImportState.suggested_name = currentNameInput.value;
+
+      m3uImportState.review_tracks.splice(idx, 1);
+      m3uImportState.missing_entries.unshift(item.entry);
+      renderM3uImportModal();
+    }
+
+    function renderM3uImportModal() {
+      if (!m3uImportState) return;
+      const { suggested_name, matched_tracks, review_tracks, missing_entries } = m3uImportState;
+      const body = document.getElementById("m3uModalBody");
+
+      const hasMatched = matched_tracks.length > 0;
+      const hasAny = hasMatched || review_tracks.length > 0 || missing_entries.length > 0;
+      const unresolvedCount = review_tracks.length + missing_entries.length;
+      document.getElementById("loadM3uBuilderBtn").disabled = !hasAny;
+      document.getElementById("loadM3uBuilderBtn").textContent = unresolvedCount
+        ? `Load into Builder (+ ${unresolvedCount} Warnings)`
+        : "Load into Builder";
+      document.getElementById("saveM3uCatalogBtn").disabled = !hasMatched;
+
+      const methodLabel = (t) => {
+        if (t.match_method === "path") return `<span class="match-tag path">Exact Path</span>`;
+        if (t.match_method === "filename") return `<span class="match-tag filename">Filename</span>`;
+        if (t.match_method === "fuzzy") return `<span class="match-tag fuzzy">Fuzzy ${t.match_score}%</span>`;
+        return "";
+      };
+
+      body.innerHTML = `
+        <div class="form-field">
+          <label for="m3uImportName">Playlist Name</label>
+          <input type="text" id="m3uImportName" value="${escapeHtml(suggested_name)}" />
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
+          <span class="badge-ok">✅ Matched: ${matched_tracks.length}</span>
+          ${review_tracks.length ? `<span class="badge-review">🟡 Close Matches: ${review_tracks.length}</span>` : ""}
+          <span class="badge-miss">❌ Missing: ${missing_entries.length}</span>
+          ${unresolvedCount ? `<span style="font-size:11.5px; color:#92400e;">Tip: Click <b>Load into Builder</b> to keep & resolve warnings against your library.</span>` : ""}
+        </div>
+
+        ${review_tracks.length ? `
+          <div class="modal-section-heading" style="color:#92400e;">
+            <span>🟡 Close Fuzzy Matches — Include or Skip (${review_tracks.length})</span>
+          </div>
+          ${review_tracks.map((r, idx) => `
+            <div class="track-row" style="border-color:#f59e0b; background:rgba(254,243,199,0.58);">
+              ${imgTag(r.local_track.cover_thumb, r.local_track.album)}
+              <div class="track-meta">
+                <div class="track-title">File: ${escapeHtml(r.entry.label)}</div>
+                <div class="track-sub" style="color:#065f46; font-weight:600;">
+                  Local (${r.score}%): ${escapeHtml(r.local_track.title)} — ${escapeHtml(r.local_track.artist)}
+                </div>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button class="aero-btn primary" style="padding:3px 8px;" onclick="approveM3uReview(${idx})" title="Include in playlist">✓</button>
+                <button class="aero-btn danger" style="padding:3px 8px;" onclick="skipM3uReview(${idx})" title="Mark as missing">✕</button>
+              </div>
+            </div>
+          `).join("")}
+        ` : ""}
+
+        ${missing_entries.length ? `
+          <div class="modal-section-heading" style="color:#991b1b;">
+            <span>❌ Missing from Active Device (${missing_entries.length})</span>
+          </div>
+          ${missing_entries.map(m => `
+            <div class="track-row" style="opacity:0.88;">
+              <div class="track-meta">
+                <div class="track-title">${escapeHtml(m.label)}</div>
+                <div class="track-sub">${escapeHtml(m.raw_path)}</div>
+              </div>
+              <span class="badge-miss">Missing</span>
+            </div>
+          `).join("")}
+        ` : ""}
+
+        <div class="modal-section-heading" style="color:#065f46;">
+          <span>✅ Matched Tracks (${matched_tracks.length})</span>
+        </div>
+        ${matched_tracks.length ? matched_tracks.map((t, i) => `
+          <div class="track-row">
+            <span style="font-size:11.5px; font-weight:700; width:22px;">${i + 1}.</span>
+            ${imgTag(t.cover_thumb, t.album)}
+            <div class="track-meta">
+              <div class="track-title">${escapeHtml(t.title)}</div>
+              <div class="track-sub">${escapeHtml(t.artist)} • ${escapeHtml(t.rel_path)}</div>
+            </div>
+            ${methodLabel(t)}
+          </div>
+        `).join("") : `<p style="font-size:12.5px; color:#4b5563;">No automatic matches found yet — load into the Builder to resolve unmatched entries manually.</p>`}
+      `;
+    }
+
+    document.getElementById("loadM3uBuilderBtn").addEventListener("click", () => {
+      if (!m3uImportState) return;
+      const nameInput = document.getElementById("m3uImportName");
+      const finalName = (nameInput ? nameInput.value.trim() : "") || m3uImportState.suggested_name;
+
+      editingPlaylistId = null;
+      playlist = m3uImportState.matched_tracks.map(t => ({
+        ...t,
+        _importPos: t.position
+      }));
+
+      // Carry all unresolved close matches & missing entries into the Builder so user can resolve them
+      importWarnings = [
+        ...m3uImportState.review_tracks.map(r => ({
+          uid: warningUidCounter++,
+          source: "m3u",
+          type: "review",
+          entry: r.entry,
+          score: r.score,
+          local_track: r.local_track
+        })),
+        ...m3uImportState.missing_entries.map(m => ({
+          uid: warningUidCounter++,
+          source: "m3u",
+          type: "missing",
+          entry: m
+        }))
+      ];
+      importWarnings.sort((a, b) => (a.entry.position ?? 999999) - (b.entry.position ?? 999999));
+      resolveTarget = null;
+      warningsCollapsed = false;
+
+      document.getElementById("playlistName").value = finalName;
+      document.getElementById("editingBanner").style.display = "none";
+      renderImportWarnings();
+      renderPlaylist();
+      renderLibrary();
+      closeM3uModal();
+      document.querySelector('[data-tab="playlistTab"]').click();
+    });
+
+    document.getElementById("saveM3uCatalogBtn").addEventListener("click", async () => {
+      if (!m3uImportState || !m3uImportState.matched_tracks.length) return;
+      const nameInput = document.getElementById("m3uImportName");
+      const finalName = (nameInput ? nameInput.value.trim() : "") || m3uImportState.suggested_name;
+
+      const res = await fetch("/api/playlists", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          playlist_id: null,
+          device_id: currentDevice,
+          name: finalName,
+          track_ids: m3uImportState.matched_tracks.map(t => t.id)
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        closeM3uModal();
+        await loadPlaylists();
+        document.querySelector('[data-tab="catalogTab"]').click();
+        scanStatus.textContent = `✅ Imported "${data.name}" (${m3uImportState.matched_tracks.length} tracks)`;
+      } else {
+        alert("Failed to save imported playlist.");
+      }
+    });
+
+    // ============================================================
+    // EXPORT & SCAN
+    // ============================================================
+    async function triggerM3u8Download(name, trackIds) {
+      const res = await fetch("/api/export-m3u8", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          device_id: currentDevice,
+          playlist_name: name,
+          track_ids: trackIds
+        })
+      });
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${name}.m3u8`;
+      a.click();
+    }
+
+    document.getElementById("exportBtn").addEventListener("click", async () => {
+      if (!playlist.length) return alert("Add at least one song first.");
+      const name = document.getElementById("playlistName").value.trim() || "sosa_pod_mix";
+      await triggerM3u8Download(name, playlist.map(t => t.id));
+    });
+
+    document.getElementById("scanBtn").addEventListener("click", async () => {
+      scanStatus.textContent = "Scanning drive & extracting embedded/folder 120x120 covers...";
+      const res = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device_id: currentDevice, drive_path: driveInput.value, clear_existing: true })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        scanStatus.textContent = "❌ " + (data.detail || "Scan failed");
+        return;
+      }
+      const removedNote = data.removed ? ` (${data.removed} stale removed)` : "";
+      scanStatus.textContent = `✅ Indexed ${data.indexed} tracks${removedNote}!`;
+      await Promise.all([
+        loadTracks(document.getElementById("searchInput").value),
+        loadPlaylists()
+      ]);
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      clearTimeout(searchDebounceTimer);
+      const val = e.target.value;
+      searchDebounceTimer = setTimeout(() => loadTracks(val), 120);
+    });
+
+    // ============================================================
+    // SPOTIFY CSV CROSS-REFERENCER
+    // ============================================================
+    document.getElementById("checkCsvBtn").addEventListener("click", async () => {
+      const fileInput = document.getElementById("csvFile");
+      if (!fileInput.files.length) return alert("Select a Spotify CSV file first.");
+      const form = new FormData();
+      form.append("device_id", currentDevice);
+      form.append("file", fileInput.files[0]);
+
+      const out = document.getElementById("spotifyResults");
+      out.innerHTML = `
+        <div style="background:rgba(255,255,255,0.85); border:1px solid #9ca3af; border-radius:6px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:6px;">
+            <span id="spProgText">Scanning ${escapeHtml(fileInput.files[0].name)}...</span>
+            <span id="spProgPct">...</span>
+          </div>
+          <div style="height:14px; background:#e5e7eb; border:1px solid #9ca3af; border-radius:3px; overflow:hidden; margin-bottom:8px;">
+            <div id="spProgBar" style="height:100%; width:40%; background:linear-gradient(180deg, #34d399 0%, #059669 100%); transition:width 0.25s ease;"></div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <span class="badge-ok" id="liveOk">✅ Indexed: 0</span>
+            <span class="badge-review" id="liveRev">🟡 Close: 0</span>
+            <span class="badge-miss" id="liveMiss">❌ Missing: 0</span>
+          </div>
+        </div>
+      `;
+
+      try {
+        const res = await fetch("/api/spotify-match", { method: "POST", body: form });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const matched = data.matched || [];
+        const possible = data.possible || [];
+        const missing = data.missing || [];
+        const suggested_name = data.suggested_name || fileInput.files[0].name.replace(/\.csv$/i, "");
+
+        document.getElementById("spProgBar").style.width = "100%";
+        document.getElementById("spProgPct").textContent = "100%";
+        document.getElementById("liveOk").textContent = `✅ Indexed: ${matched.length}`;
+        document.getElementById("liveRev").textContent = `🟡 Close: ${possible.length}`;
+        document.getElementById("liveMiss").textContent = `❌ Missing: ${missing.length}`;
+
+        setTimeout(() => {
+          if (resolveTarget && resolveTarget.source.startsWith("spotify")) resolveTarget = null;
+          spState = { suggested_name, matched, possible, missing };
+          renderSpotifyResults();
+          renderLibrary();
+        }, 250);
+      } catch (err) {
+        out.innerHTML = `<div style="color:#991b1b; background:#fee2e2; padding:10px; border-radius:6px; font-size:12.5px;">❌ Error scanning CSV: ${escapeHtml(err.message)}</div>`;
+      }
+    });
+
+    async function decideMatch(idx, status) {
+      const item = spState.possible[idx];
+      if (!item) return;
+
+      await persistSpotifyDecision(item.spotify.title, item.spotify.artist, item.local_track.id, status);
+
+      if (resolveTarget && resolveTarget.source === "spotify-possible") {
+        if (resolveTarget.idx === idx) resolveTarget = null;
+        else if (resolveTarget.idx > idx) resolveTarget.idx -= 1;
+      }
+
+      spState.possible.splice(idx, 1);
+      if (status === "approved") {
+        item.score = 100;
+        spState.matched.push(item);
+        spState.matched.sort((a, b) => (a.position ?? 999999) - (b.position ?? 999999));
+      } else {
+        spState.missing.push({ ...item.spotify, position: item.position });
+        spState.missing.sort((a, b) => (a.position ?? 999999) - (b.position ?? 999999));
+      }
+      renderSpotifyResults();
+      renderLibrary();
+    }
+
+    function renderSpotifyResults() {
+      const out = document.getElementById("spotifyResults");
+      window._lastMatched = spState.matched.map(m => m.local_track);
+      const unresolvedCount = spState.possible.length + spState.missing.length;
+      const hasAny = spState.matched.length || unresolvedCount;
+
+      out.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span class="badge-ok">✅ Indexed: ${spState.matched.length}</span>
+            <span class="badge-review">🟡 Review: ${spState.possible.length}</span>
+            <span class="badge-miss">❌ Missing: ${spState.missing.length}</span>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            ${hasAny ? `<button class="aero-btn primary mini" onclick="loadSpotifyIntoBuilder()">${unresolvedCount ? `Load into Builder (+ ${unresolvedCount} Warnings)` : "Load into Builder"}</button>` : ""}
+            ${spState.matched.length ? `<button class="aero-btn mini" onclick="addAllMatched()" title="Append matched tracks to current builder playlist">+ Append Indexed</button>` : ""}
+          </div>
+        </div>
+
+        ${spState.possible.length ? `
+          <h4 style="margin:10px 0 4px; font-size:13px; color:#92400e;">🟡 Close Matches — Approve, Pick from Library, or Reject (${spState.possible.length})</h4>
+          ${spState.possible.map((p, idx) => {
+            const isActive = resolveTarget && resolveTarget.source === "spotify-possible" && resolveTarget.idx === idx;
+            return `
+              <div class="track-row${isActive ? " active-resolve" : ""}" style="border-color:#f59e0b; background:rgba(254,243,199,0.55);">
+                ${imgTag(p.local_track.cover_thumb, p.local_track.album)}
+                <div class="track-meta">
+                  <div class="track-title">Spotify: ${escapeHtml(p.spotify.title)} — ${escapeHtml(p.spotify.artist)}</div>
+                  <div class="track-sub" style="color:#065f46; font-weight:600;">
+                    Local (${p.score}%): ${escapeHtml(p.local_track.title)} — ${escapeHtml(p.local_track.artist)}
+                  </div>
+                </div>
+                <div style="display:flex; gap:4px; flex-shrink:0;">
+                  <button class="aero-btn primary mini" title="Approve Match" onclick="decideMatch(${idx}, 'approved')">✓</button>
+                  <button class="aero-btn mini" title="Pick a different track from library" onclick="startResolveSpotify('possible', ${idx})">🔍</button>
+                  <button class="aero-btn danger mini" title="Not a Match" onclick="decideMatch(${idx}, 'rejected')">✕</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        ` : ""}
+
+        <h4 style="margin:10px 0 4px; font-size:13px; color:#991b1b;">Missing from Device (${spState.missing.length})</h4>
+        ${spState.missing.map((m, idx) => {
+          const isActive = resolveTarget && resolveTarget.source === "spotify-missing" && resolveTarget.idx === idx;
+          return `
+            <div class="track-row${isActive ? " active-resolve" : ""}" style="opacity:0.9;">
+              <div class="track-meta">
+                <div class="track-title">${escapeHtml(m.title)}</div>
+                <div class="track-sub">${escapeHtml(m.artist)}${m.album ? ` — ${escapeHtml(m.album)}` : ""}</div>
+              </div>
+              <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
+                <button class="aero-btn mini" onclick="startResolveSpotify('missing', ${idx})" title="Search your indexed library to match this track">🔍 Find</button>
+                <span class="badge-miss">Missing</span>
+              </div>
+            </div>
+          `;
+        }).join("")}
+
+        <h4 style="margin:12px 0 4px; font-size:13px; color:#065f46;">Already Indexed (${spState.matched.length})</h4>
+        ${spState.matched.map(m => `
+          <div class="track-row">
+            ${imgTag(m.local_track.cover_thumb, m.local_track.album)}
+            <div class="track-meta">
+              <div class="track-title">${escapeHtml(m.local_track.title)}</div>
+              <div class="track-sub">${escapeHtml(m.local_track.artist)} (${m.score}% match)</div>
+            </div>
+            <button class="aero-btn mini" onclick="addToPlaylist(${m.local_track.id})">+ Add</button>
+          </div>
+        `).join("")}
+      `;
+    }
+
+    function loadSpotifyIntoBuilder() {
+      editingPlaylistId = null;
+      const seenIds = new Set();
+      playlist = [];
+      for (const m of spState.matched) {
+        if (!seenIds.has(m.local_track.id)) {
+          seenIds.add(m.local_track.id);
+          playlist.push({ ...m.local_track, _importPos: m.position });
+        }
+      }
+
+      importWarnings = [
+        ...spState.possible.map(p => ({
+          uid: warningUidCounter++,
+          source: "spotify",
+          type: "review",
+          spotify: p.spotify,
+          entry: {
+            label: `${p.spotify.title} — ${p.spotify.artist}`,
+            hint_title: p.spotify.title,
+            hint_artist: p.spotify.artist,
+            subtitle: p.spotify.album || "",
+            position: p.position
+          },
+          score: p.score,
+          local_track: p.local_track
+        })),
+        ...spState.missing.map(m => ({
+          uid: warningUidCounter++,
+          source: "spotify",
+          type: "missing",
+          spotify: { title: m.title, artist: m.artist, album: m.album },
+          entry: {
+            label: `${m.title} — ${m.artist}`,
+            hint_title: m.title,
+            hint_artist: m.artist,
+            subtitle: m.album ? `Album: ${m.album}` : "Not matched automatically",
+            position: m.position
+          }
+        }))
+      ];
+      importWarnings.sort((a, b) => (a.entry.position ?? 999999) - (b.entry.position ?? 999999));
+      resolveTarget = null;
+      warningsCollapsed = false;
+
+      document.getElementById("playlistName").value = spState.suggested_name || "";
+      document.getElementById("editingBanner").style.display = "none";
+      renderImportWarnings();
+      renderPlaylist();
+      renderLibrary();
+      document.querySelector('[data-tab="playlistTab"]').click();
+    }
+
+    function addAllMatched() {
+      (window._lastMatched || []).forEach(t => {
+        if (!playlist.some(p => p.id === t.id)) playlist.push(t);
+      });
+      renderPlaylist();
+      renderLibrary();
+      document.querySelector('[data-tab="playlistTab"]').click();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        document.getElementById("playlistTab").style.display = target === "playlistTab" ? "block" : "none";
+        document.getElementById("catalogTab").style.display = target === "catalogTab" ? "block" : "none";
+        document.getElementById("spotifyTab").style.display = target === "spotifyTab" ? "block" : "none";
+      });
+    });
+
+    function escapeHtml(str) {
+      return (str || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    loadDevices();
+    renderPlaylist();
+  </script>
+</body>
+</html>
